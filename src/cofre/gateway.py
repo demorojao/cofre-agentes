@@ -134,10 +134,11 @@ class Cofre:
         assert t is not None
         pol = self.politica.agente[t["agente"]]
         tok_in = estimar_tokens(entrada)
-        pior_tokens = t["tokens"] + tok_in + max_saida_tokens
-        pior_usd = Decimal(t["usd"]) + estimar_custo_usd(pol.modelo, tok_in, max_saida_tokens)
-        if pior_tokens > pol.orcamento.max_tokens or pior_usd > pol.orcamento.max_usd:
-            self.banco.atualizar_tarefa(tid, status="encerrada_orcamento")
+        reserva_usd = estimar_custo_usd(pol.modelo, tok_in, max_saida_tokens)
+        cabe, pior_tokens, pior_usd = self.banco.reservar_orcamento(
+            tid, tok_in + max_saida_tokens, reserva_usd, pol.orcamento.max_tokens, pol.orcamento.max_usd
+        )
+        if not cabe:
             motivo = (
                 f"orçamento da tarefa: no pior caso iria a {pior_tokens} tokens / US$ {pior_usd} "
                 f"(teto {pol.orcamento.max_tokens} / US$ {pol.orcamento.max_usd}); tarefa encerrada"
@@ -152,10 +153,14 @@ class Cofre:
                 detalhes={"tokens_ate_aqui": t["tokens"], "usd_ate_aqui": t["usd"]},
             )
             return Resposta(Decisao.NEGADA, [motivo], seq)
-        saida = gerar()
-        tok_out = estimar_tokens(saida)
-        usd = Decimal(t["usd"]) + estimar_custo_usd(pol.modelo, tok_in, tok_out)
-        self.banco.atualizar_tarefa(tid, tokens=t["tokens"] + tok_in + tok_out, usd=str(usd))
+        try:
+            saida = gerar()
+        except Exception:
+            self.banco.ajustar_orcamento(tid, -max_saida_tokens, -estimar_custo_usd(pol.modelo, 0, max_saida_tokens))
+            raise
+        tok_out = min(estimar_tokens(saida), max_saida_tokens)  # o provedor corta no máximo pedido
+        custo_real = estimar_custo_usd(pol.modelo, tok_in, tok_out)
+        _, usd = self.banco.ajustar_orcamento(tid, tok_out - max_saida_tokens, custo_real - reserva_usd)
         seq = self.banco.registrar(
             self.relogio(),
             "modelo",
@@ -215,8 +220,7 @@ class Cofre:
         agente = t["agente"]
         pol_agente = self.politica.agente[agente]
         # toda tentativa conta, inclusive as negadas: um laço de chamadas inválidas também encerra a tarefa
-        chamadas = t["chamadas"] + 1
-        self.banco.atualizar_tarefa(tid, chamadas=chamadas)
+        chamadas = self.banco.contar_chamada(tid)
         if chamadas > pol_agente.orcamento.max_chamadas:
             self.banco.atualizar_tarefa(tid, status="encerrada_orcamento")
             return self._negar(

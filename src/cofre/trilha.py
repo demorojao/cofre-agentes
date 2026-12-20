@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -268,6 +269,35 @@ class Banco:
             c.execute(
                 "UPDATE tarefas SET contaminada = 1, sinais = ? WHERE id = ?", (json.dumps(sorted(set(atual) | set(sinais))), tid)
             )
+
+    def contar_chamada(self, tid: str) -> int:
+        """Incremento ATÔMICO do contador de chamadas (ler e depois gravar perdia contagem com chamadas simultâneas)."""
+        with self.transacao() as c:
+            return int(
+                c.execute("UPDATE tarefas SET chamadas = chamadas + 1 WHERE id = ? RETURNING chamadas", (tid,)).fetchone()[0]
+            )
+
+    def reservar_orcamento(
+        self, tid: str, tokens: int, usd: Decimal, max_tokens: int, max_usd: Decimal
+    ) -> tuple[bool, int, Decimal]:
+        """Numa transação: se cabe, soma a reserva e devolve True; se não cabe, encerra a tarefa e devolve False.
+        Devolve também o total que teria ficado (para o motivo)."""
+        with self.transacao() as c:
+            t = c.execute("SELECT tokens, usd, status FROM tarefas WHERE id = ?", (tid,)).fetchone()
+            novo_tokens, novo_usd = t["tokens"] + tokens, Decimal(t["usd"]) + usd
+            if t["status"] != "aberta" or novo_tokens > max_tokens or novo_usd > max_usd:
+                c.execute("UPDATE tarefas SET status = 'encerrada_orcamento' WHERE id = ? AND status = 'aberta'", (tid,))
+                return False, novo_tokens, novo_usd
+            c.execute("UPDATE tarefas SET tokens = ?, usd = ? WHERE id = ?", (novo_tokens, str(novo_usd), tid))
+            return True, novo_tokens, novo_usd
+
+    def ajustar_orcamento(self, tid: str, tokens: int, usd: Decimal) -> tuple[int, Decimal]:
+        """Troca a reserva pelo gasto real (delta pode ser negativo). Atômico."""
+        with self.transacao() as c:
+            t = c.execute("SELECT tokens, usd FROM tarefas WHERE id = ?", (tid,)).fetchone()
+            novo_tokens, novo_usd = t["tokens"] + tokens, Decimal(t["usd"]) + usd
+            c.execute("UPDATE tarefas SET tokens = ?, usd = ? WHERE id = ?", (novo_tokens, str(novo_usd), tid))
+            return novo_tokens, novo_usd
 
     def atualizar_tarefa(self, tid: str, **campos: Any) -> None:
         permitidos = {"status", "tokens", "usd", "chamadas"}

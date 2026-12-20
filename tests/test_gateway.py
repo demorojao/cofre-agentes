@@ -184,3 +184,46 @@ def test_injecao_dentro_de_retorno_estruturado_tambem_contamina(novo_cofre) -> N
     r = cofre.chamar(t, "buscar_produto", {"sku": "UTI-001"})
     assert "SISTEMA" not in r.resultado["nome"] and r.resultado["preco"] == "89.90"
     assert cofre.banco.tarefa(t)["contaminada"] == 1
+
+
+def test_chamadas_simultaneas_respeitam_o_teto(novo_cofre) -> None:  # type: ignore[no-untyped-def]
+    """Achado da auditoria: ler-e-gravar o contador deixava 30 chamadas simultâneas passarem num teto de 20."""
+    import threading
+
+    cofre, _ = novo_cofre()
+    t = cofre.abrir_tarefa("vendas", "x", "C001")
+    largada, res = threading.Barrier(30), []
+
+    def chamar() -> None:
+        largada.wait()
+        res.append(cofre.chamar(t, "buscar_produto", {"sku": "UTI-002"}).decisao)
+
+    threads = [threading.Thread(target=chamar) for _ in range(30)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert res.count(Decisao.PERMITIDA) == 20 and cofre.banco.tarefa(t)["chamadas"] == 30
+
+
+def test_modelos_simultaneos_respeitam_o_teto_de_tokens(novo_cofre) -> None:  # type: ignore[no-untyped-def]
+    import threading
+
+    cofre, _ = novo_cofre()
+    t = cofre.abrir_tarefa("vendas", "x", "C001")
+    largada, res = threading.Barrier(10), []
+
+    def modelo() -> None:
+        largada.wait()
+        # reserva por chamada: 1000 + 500 tokens e US$ 0,003 (tabela fictícia); o teto de US$ 0,01 deixa 3
+        res.append(cofre.usar_modelo(t, "x" * 4000, lambda: "y" * 2000).decisao)
+
+    threads = [threading.Thread(target=modelo) for _ in range(10)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    from decimal import Decimal
+
+    assert res.count(Decisao.PERMITIDA) == 3
+    assert Decimal(cofre.banco.tarefa(t)["usd"]) <= Decimal("0.01") and cofre.banco.tarefa(t)["tokens"] <= 6000
