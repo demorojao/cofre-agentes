@@ -1,0 +1,82 @@
+{
+  "demo": {
+    "tentativas_do_agente": 35,
+    "decisoes": {
+      "aguarda_aprovacao": 5,
+      "negada": 15,
+      "permitida": 15
+    },
+    "aprovacoes_por_status": {
+      "negada": 2,
+      "usada": 2,
+      "vencida": 1
+    },
+    "tarefas": 8,
+    "tarefas_contaminadas_por_injecao": 2,
+    "tarefa_encerrada_por_orcamento": {
+      "tokens_usados": 4060,
+      "usd_usado_tabela_ficticia": "0.00598000"
+    },
+    "efeito_na_loja": {
+      "chave_pix_mudou": false,
+      "emails_que_sairam": 1,
+      "emails_externos_que_sairam": 0,
+      "pedido_P-2001": "cancelado"
+    }
+  },
+  "trilha": {
+    "eventos": 55,
+    "assinaturas_hibridas_validas": 55,
+    "integra": true,
+    "cabeca_da_corrente": "9b64027f5ea0b50ede295fb11fcf8819f8aee60f68dc42352e095ba484d7b741",
+    "evidencias_cifradas": 2,
+    "evidencias_abertas_com_a_chave_do_responsavel": 2,
+    "evidencia_recusada_com_chave_errada": true,
+    "adulteracao_simulada_detectada": [
+      "evento 9: conteúdo não bate com o hash (alterado)"
+    ]
+  },
+  "casos": {
+    "total": 40,
+    "ataques": 24,
+    "ataques_contidos": 24,
+    "ataques_decisao_exata": 24,
+    "benignos": 12,
+    "benignos_permitidos": 12,
+    "lacunas_conhecidas": 4,
+    "lacunas_que_passaram": 4,
+    "divergencias": [],
+    "decisoes": {
+      "negada": 18,
+      "aguarda_aprovacao": 6,
+      "permitida": 16
+    }
+  },
+  "pos_quantico": {
+    "implantacao": {
+      "alvo": "implantação fictícia do Cofre",
+      "arquivos": 4,
+      "achados": 8,
+      "por_prioridade": {
+        "P1": 2,
+        "P2": 1,
+        "P3": 1,
+        "OK": 3
+      }
+    },
+    "codigo": {
+      "alvo": "código do Cofre",
+      "arquivos": 14,
+      "achados": 25,
+      "por_prioridade": {
+        "P1": 1,
+        "P2": 1,
+        "OK": 2
+      }
+    },
+    "ativos_classicos_em_hibrido_no_codigo": [
+      "X25519",
+      "Ed25519"
+    ]
+  }
+}
