@@ -344,8 +344,25 @@ class Cofre:
                 detalhes={"erro": str(exc)[:200]},
             )
             return Resposta(Decisao.PERMITIDA, motivos, seq, erro=f"{type(exc).__name__}: {exc}")
-        if isinstance(resultado, str):
-            resultado, sinais, removidos = limpar_conteudo_terceiro(resultado)
-            if sinais:
-                self._contaminar(tid, agente, sinais, f"retorno de {ferramenta}, {removidos} trecho(s) removido(s)")
+        resultado, sinais, removidos = _limpar(resultado)
+        if sinais:
+            self._contaminar(tid, agente, sorted(sinais), f"retorno de {ferramenta}, {removidos} trecho(s) removido(s)")
         return Resposta(Decisao.PERMITIDA, motivos, seq, resultado=resultado)
+
+
+def _limpar(valor: Any) -> tuple[Any, set[str], int]:
+    """Sanitiza TODO texto do retorno (inclusive dentro de dict e lista), não só retorno que é texto puro."""
+    if isinstance(valor, str):
+        limpo, sinais, removidos = limpar_conteudo_terceiro(valor)
+        return limpo, set(sinais), removidos
+    if isinstance(valor, dict | list | tuple):
+        itens = valor.items() if isinstance(valor, dict) else enumerate(valor)
+        sinais: set[str] = set()
+        total = 0
+        saida: dict[Any, Any] = {}
+        for k, v in itens:
+            saida[k], s, n = _limpar(v)
+            sinais |= s
+            total += n
+        return (saida if isinstance(valor, dict) else list(saida.values())), sinais, total
+    return valor, set(), 0
