@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Histórico inteiro a cada push. A action oficial varre só o intervalo do push e quebra no primeiro push de
+      # repositório novo (aconteceu na Central de Operações), deixando os primeiros commits sem varredura.
+      - name: gitleaks no histórico completo
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo --redact --verbose --exit-code 1
+
+  testes-e-demo:
+    name: Lint, testes e demo (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]  # menor versão declarada no pyproject e a mais nova testada
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Instalar (Bancada e Escudo fixados por commit; cryptography com ML-KEM/ML-DSA)
+        run: pip install -e ".[dev]"
+      - name: Lint e formatação
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Testes (cripto híbrida, política, gateway, trilha, demo, casos, servidor; sem rede)
+        run: pytest -q
+      - name: Conjunto de casos (sai com erro se algum caso divergir)
+        run: cofre casos
+      - name: docs/ versionado é exatamente o que a demo gera, e a trilha da demo verifica pela CLI
+        run: |
+          cofre demo --pasta reports/ci --saida reports/demo
+          cmp reports/demo/index.html docs/index.html
+          cmp reports/demo/cofre.json docs/cofre.json
+          cofre verificar-trilha reports/ci/cofre.db --chaves reports/ci/chaves
+      - name: Publicar painel da demo como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cofre-demo-py${{ matrix.python }}
+          path: reports/demo/
+
+  dependencias:
+    name: Auditoria de dependências (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar e auditar
+        run: |
+          pip install -e ".[dev]" pip-audit
+          pip-audit --skip-editable
