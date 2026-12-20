@@ -1,0 +1,6 @@
+# Como os agentes se autenticam na API do Cofre (fictício)
+emissor: cofre.loja-demo.invalid
+token:
+  tipo: jwt
+  algorithm: RS256
+  validade_minutos: 30

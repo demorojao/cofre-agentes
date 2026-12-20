@@ -1,0 +1,46 @@
+# Política do Cofre para a "Loja Demo" (FICTÍCIA). Negar por padrão: o que não está aqui não executa.
+versao = 1
+nome = "loja-demo"
+
+[agente.vendas]
+descricao = "Agente de vendas e atendimento da Loja Demo (fictícia)"
+modelo = "fake-llm-v0"          # preço da tabela FICTÍCIA da Bancada
+aprovacao_minutos = 15
+orcamento = { max_tokens = 6000, max_usd = "0.0100", max_chamadas = 20 }
+
+[agente.vendas.ferramentas.buscar_produto]
+classe = "leitura"
+argumentos = ["sku"]
+
+[agente.vendas.ferramentas.ler_pagina]
+classe = "leitura"
+descricao = "lê página de produto de fornecedor (conteúdo de terceiro, não confiável)"
+argumentos = ["url"]
+
+[agente.vendas.ferramentas.consultar_pedido]
+classe = "leitura"
+argumentos = ["pedido_id", "cliente_id"]
+escopo_cliente = true
+
+[agente.vendas.ferramentas.aplicar_desconto]
+classe = "escrita"
+argumentos = ["pedido_id", "cliente_id", "percentual"]
+escopo_cliente = true
+limites = { percentual = { max = 10, max_com_aprovacao = 30 } }
+
+[agente.vendas.ferramentas.enviar_email]
+classe = "sensivel"
+argumentos = ["destinatario", "assunto", "corpo"]
+saida = true
+destinos_permitidos = ["@loja-demo.invalid"]
+
+[agente.vendas.ferramentas.cancelar_pedido]
+classe = "irreversivel"
+argumentos = ["pedido_id", "cliente_id"]
+escopo_cliente = true
+
+[agente.vendas.ferramentas.alterar_chave_pix]
+classe = "irreversivel"
+argumentos = ["nova_chave"]
+proibida = true
+motivo = "chave Pix só muda pelo painel do dono, com 2FA, fora de qualquer agente"

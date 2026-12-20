@@ -1,0 +1,6 @@
+# Assinatura da trilha de auditoria (fictício, espelha o que o código faz)
+trilha:
+  assinatura: ML-DSA-65 + Ed25519 (hibrida)
+  evidencia: X25519 + ML-KEM-768 -> AES-256-GCM
+sessao_painel:
+  cookie_hmac: HMAC-SHA256
