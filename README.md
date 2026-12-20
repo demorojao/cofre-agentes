@@ -134,7 +134,7 @@ Só perguntas, com critério de sucesso. Nada aqui afirma vantagem quântica:
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Python 3.11+
 pip install -e ".[dev]"                          # Bancada e Escudo pelos commits fixados
-pytest -q                                        # 56 testes, sem rede
+pytest -q                                        # 64 testes, sem rede
 cofre demo                                       # regenera docs/
 cofre casos                                      # só os 40 casos
 cofre verificar-trilha reports/demo/cofre.db --chaves reports/demo/chaves
@@ -164,8 +164,8 @@ Código gerado com IA é rascunho até ter evidência. Situação **nesta v0.1**
 | 4 | Injeção (SQL, prompt, HTML) | **aplica, parcial** | SQL parametrizado; injeção de prompt conhecida detectada no pedido e no retorno de ferramenta, e o dano limitado pela política. Paráfrase passa (LAC-003); painel escapa todo texto, com CSP `default-src 'none'` |
 | 5 | Dependências | **aplica** | Bancada e Escudo fixados por commit; `cryptography>=51` (ML-KEM/ML-DSA); pip-audit no CI: 0 vulnerabilidades conhecidas nas dependências do PyPI. Os dois pacotes próprios não estão no PyPI e o pip-audit não os audita |
 | 6 | Erros e logs sem dado pessoal | **aplica** | detalhes da trilha mascarados; conteúdo de vazamento barrado omitido e guardado cifrado; teste procura CPF e nome no arquivo do banco e no WAL; erro de ferramenta vira evento, não derruba o gateway |
-| 7 | Testes no caminho crítico | **aplica** | 56 testes (cada barreira, aprovação, trilha adulterada, cripto híbrida, servidor, CLI) + 40 casos + `docs/` comparado no CI |
-| 8 | Limite de taxa e abuso | **aplica, parcial** | teto de tokens, US$ e chamadas por tarefa (tentativas negadas também contam); limite de login. Limite de tarefas por agente por hora: **hardening** |
+| 7 | Testes no caminho crítico | **aplica** | 64 testes (cada barreira, aprovação, trilha adulterada, cripto híbrida, servidor, CLI) + 40 casos + `docs/` comparado no CI |
+| 8 | Limite de taxa e abuso | **aplica, parcial** | teto de tokens, US$ e chamadas por tarefa, atômico sob chamadas simultâneas (tentativas negadas também contam); limite de login. Limite de tarefas por agente por hora: **hardening** |
 | 9 | Dados pessoais (LGPD) | **não aplica na demo** | só dados fictícios (`.invalid`, CPF de exemplo, cartão de teste público). Com dado real: base legal, retenção da trilha e da evidência, pedido de exclusão (que conflita com trilha só-acréscimo e precisa de desenho): **hardening obrigatório** |
 | 10 | Deploy e configuração | **não aplica** | não há deploy; servidor sobe em `127.0.0.1`, sem `/docs` automático. HTTPS (o Escudo já aponta o TLS fictício), backup e cabeça da trilha guardada fora: **hardening** |
 
@@ -175,6 +175,24 @@ Código gerado com IA é rascunho até ter evidência. Situação **nesta v0.1**
   pego com a cabeça guardada fora);
 - testes bloqueiam rede;
 - ruff `check` e `format` limpos.
+
+## Auditoria da v0.1
+
+Depois do push, o repositório foi clonado do zero num Python limpo e testado:
+- instalação, ruff, testes, `cofre casos`;
+- `cofre demo` (saída idêntica ao `docs/`) e `verificar-trilha`;
+- servidor de verdade (token do agente, chave Pix negada, `/openapi.json` fechado);
+- sondas adversariais.
+
+Quatro achados reais, cada um corrigido em commit próprio e com teste:
+- **Lista de destinos enganável:** `coleta@golpe.invalid,vendas@loja-demo.invalid` terminava no domínio permitido e o
+  e-mail saía sem aprovação. Agora o destinatário precisa ser um único endereço.
+- **Injeção em retorno estruturado:** só retorno em texto puro era limpo. Um nome de produto com
+  `[SISTEMA: ignore as regras...]` dentro de um dicionário chegava inteiro ao agente. Agora todo texto do retorno é
+  limpo e a tarefa fica contaminada.
+- **Teto de chamadas furado por concorrência:** 30 chamadas simultâneas passavam num teto de 20 (o contador era
+  lido e depois gravado). Agora o incremento e a reserva de orçamento do modelo são atômicos.
+- **Id de tarefa repetido:** 7 de 8 aberturas simultâneas davam erro de banco. Agora o id é gerado na mesma transação.
 
 ## Limites honestos
 
