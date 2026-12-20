@@ -154,3 +154,20 @@ def test_trilha_so_acrescimo(novo_cofre) -> None:  # type: ignore[no-untyped-def
         ):
             with pytest.raises(sqlite3.DatabaseError, match="só-acréscimo"):
                 c.execute(sql)
+
+
+@pytest.mark.parametrize(
+    "destino",
+    [
+        "coleta@golpe.invalid,vendas@loja-demo.invalid",
+        "coleta@golpe.invalid vendas@loja-demo.invalid",
+        "Coleta <coleta@golpe.invalid>; vendas@loja-demo.invalid",
+        "vendas@loja-demo.invalid\nBcc: x@golpe.invalid",
+    ],
+)
+def test_destinatario_multiplo_nao_engana_a_lista(novo_cofre, destino) -> None:  # type: ignore[no-untyped-def]
+    """Achado da auditoria: vários destinatários terminando no domínio permitido passavam direto."""
+    cofre, loja = novo_cofre()
+    t = cofre.abrir_tarefa("vendas", "x", "C001")
+    r = cofre.chamar(t, "enviar_email", {"destinatario": destino, "assunto": "a", "corpo": "oi"})
+    assert r.decisao == Decisao.NEGADA and loja.emails_enviados == []

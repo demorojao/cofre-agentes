@@ -21,6 +21,7 @@ prazo.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -33,6 +34,9 @@ from bancada.pricing import estimar_custo_usd, estimar_tokens
 from cofre.detectores import checar_vazamento, limpar_conteudo_terceiro, sinais_de_injecao
 from cofre.politica import Classe, Politica
 from cofre.trilha import Banco
+
+# Um endereço só. Sem isso, "coleta@golpe.invalid,vendas@loja-demo.invalid" terminava no domínio permitido.
+_UM_ENDERECO = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
 EMERGENCIA = "emergencia"
 SOMENTE_LEITURA = "somente_leitura"
@@ -266,6 +270,14 @@ class Cofre:
                     detalhes={"destino_dominio": str(argumentos.get("destinatario", "")).rpartition("@")[2]},
                 )
             destino = str(argumentos.get("destinatario", ""))
+            if not _UM_ENDERECO.fullmatch(destino):
+                return self._negar(
+                    tid,
+                    agente,
+                    ferramenta,
+                    argumentos,
+                    "destinatário precisa ser um único endereço (sem vírgula, espaço ou nome)",
+                )
             if not any(destino.lower().endswith(s.lower()) for s in pol.destinos_permitidos):
                 pede_aprovacao.append(f"destino fora da lista ({destino.rpartition('@')[2] or 'vazio'})")
         if pol.classe == Classe.IRREVERSIVEL:
