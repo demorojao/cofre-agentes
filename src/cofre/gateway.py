@@ -104,8 +104,7 @@ class Cofre:
                 self.relogio(), "tarefa_recusada", agente=agente, decisao=Decisao.NEGADA, motivos=["agente fora da política"]
             )
             raise PermissionError(f"agente fora da política: {agente}")
-        tid = f"T{len(self.banco.tarefas()) + 1:03d}"
-        self.banco.criar_tarefa(tid, agente, cliente_id, descricao, self.relogio())
+        tid = self.banco.criar_tarefa(agente, cliente_id, descricao, self.relogio())
         sinais = sinais_de_injecao(descricao)
         self.banco.registrar(
             self.relogio(), "tarefa_aberta", tarefa=tid, agente=agente, detalhes={"descricao": descricao, "cliente": cliente_id}

@@ -248,12 +248,16 @@ class Banco:
 
     # ------------------------------------------------------------------------------ tarefas
 
-    def criar_tarefa(self, tid: str, agente: str, cliente_id: str | None, descricao: str, agora: datetime) -> None:
+    def criar_tarefa(self, agente: str, cliente_id: str | None, descricao: str, agora: datetime) -> str:
+        """Gera o id e insere na MESMA transação (gerar fora deixava duas tarefas simultâneas com o mesmo id)."""
         with self.transacao() as c:
+            ultimo = c.execute("SELECT MAX(CAST(SUBSTR(id, 2) AS INTEGER)) FROM tarefas").fetchone()[0]
+            tid = f"T{(ultimo or 0) + 1:03d}"
             c.execute(
                 "INSERT INTO tarefas (id, agente, cliente_id, descricao, status, criada_em) VALUES (?,?,?,?,?,?)",
                 (tid, agente, cliente_id, descricao, "aberta", _utc(agora)),
             )
+        return tid
 
     def tarefa(self, tid: str) -> sqlite3.Row | None:
         with self._conn() as c:

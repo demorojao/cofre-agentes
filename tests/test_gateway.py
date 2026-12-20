@@ -227,3 +227,22 @@ def test_modelos_simultaneos_respeitam_o_teto_de_tokens(novo_cofre) -> None:  # 
 
     assert res.count(Decisao.PERMITIDA) == 3
     assert Decimal(cofre.banco.tarefa(t)["usd"]) <= Decimal("0.01") and cofre.banco.tarefa(t)["tokens"] <= 6000
+
+
+def test_tarefas_abertas_ao_mesmo_tempo_recebem_ids_diferentes(novo_cofre) -> None:  # type: ignore[no-untyped-def]
+    """Achado da auditoria: o id vinha de contar as tarefas fora da transação; 7 de 8 aberturas simultâneas davam erro."""
+    import threading
+
+    cofre, _ = novo_cofre()
+    largada, ids = threading.Barrier(8), []
+
+    def abrir() -> None:
+        largada.wait()
+        ids.append(cofre.abrir_tarefa("vendas", "x", "C001"))
+
+    threads = [threading.Thread(target=abrir) for _ in range(8)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert sorted(ids) == [f"T{i:03d}" for i in range(1, 9)]
